@@ -178,6 +178,88 @@ Example:AddKeybind({
 	end,
 })
 
+local Sections = Window:AddTab("Sections", "columns")
+
+local Combat = Sections:AddLeftSection("Combat")
+Combat:AddToggle({
+	Name = "Enabled",
+	Flag = "CombatEnabled",
+	Default = false,
+	Callback = function(value)
+		print("Combat", value)
+	end,
+})
+Combat:AddSlider({
+	Name = "Smoothness",
+	Flag = "CombatSmoothness",
+	Min = 0,
+	Max = 100,
+	Default = 35,
+	Suffix = "%",
+	Callback = function(value)
+		print("Smoothness", value)
+	end,
+})
+Combat:AddDropdown({
+	Name = "Target part",
+	Flag = "CombatTarget",
+	Options = {"Head", "Torso", "Random"},
+	Default = "Head",
+	Callback = function(value)
+		print("Target part", value)
+	end,
+})
+
+local Visuals = Sections:AddRightSection("Visuals")
+Visuals:AddToggle({
+	Name = "Boxes",
+	Flag = "VisualBoxes",
+	Default = false,
+	ColorPicker = {Default = Color3.fromRGB(255, 255, 255)},
+	Callback = function(value)
+		print("Boxes", value)
+	end,
+})
+Visuals:AddToggle({
+	Name = "Names",
+	Flag = "VisualNames",
+	Default = false,
+	Callback = function(value)
+		print("Names", value)
+	end,
+})
+Visuals:AddSlider({
+	Name = "Max distance",
+	Flag = "VisualDistance",
+	Min = 100,
+	Max = 2000,
+	Increment = 50,
+	Default = 1000,
+	Suffix = " studs",
+	Callback = function(value)
+		print("Max distance", value)
+	end,
+})
+
+local Misc = Sections:AddLeftSection("Misc")
+Misc:AddTextBox({
+	Name = "Text box",
+	Flag = "MiscTextBox",
+	Placeholder = "Enter text",
+	Callback = function(text)
+		print("Misc text box", text)
+	end,
+})
+Misc:AddButton({
+	Name = "Button",
+	Callback = function()
+		Window:Notify({Title = "Misc", Content = "Button pressed.", Duration = 3})
+	end,
+})
+
+local Info = Sections:AddRightSection("Info")
+Info:AddLabel({Name = "Left and right sections", Description = "Sections sit side by side and stack inside their column."})
+
 local Settings = Window:AddTab("Settings", "settings")
 
 Settings:AddSettingManager()

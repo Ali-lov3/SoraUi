@@ -2115,6 +2115,7 @@ end
 
 function Tab:_next()
 	self.Count += 1
+	self.Columns = nil
 	return self.Count
 end
 
@@ -2321,6 +2322,137 @@ function Tab:AddSection(name)
 			BorderSizePixel = 0,
 		}),
 	})
+end
+
+local Section = setmetatable({}, {__index = Tab})
+Section.__index = Section
+
+function Section:SetName(value)
+	self.TitleLabel.Text = string.upper(tostring(value))
+end
+
+function Section:SetVisible(value)
+	self.Frame.Visible = value == true
+end
+
+function Tab:_columns()
+	if self.Columns then
+		return self.Columns
+	end
+	local row = create("Frame", {
+		Name = "Columns",
+		LayoutOrder = self:_next(),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = self.Page,
+	}, {
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 8),
+		}),
+	})
+	local function column(name, order)
+		return create("Frame", {
+			Name = name,
+			LayoutOrder = order,
+			Size = UDim2.new(0.5, -4, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Parent = row,
+		}, {
+			create("UIListLayout", {
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 8),
+			}),
+		})
+	end
+	self.Columns = {
+		Left = column("Left", 1),
+		Right = column("Right", 2),
+		LeftCount = 0,
+		RightCount = 0,
+	}
+	return self.Columns
+end
+
+function Tab:_addSideSection(name, side)
+	if type(name) == "table" then
+		name = name.Name or name.Title
+	end
+	name = tostring(name or side)
+	local columns = self:_columns()
+	local countKey = side .. "Count"
+	columns[countKey] += 1
+
+	local card = create("Frame", {
+		Name = name,
+		LayoutOrder = columns[countKey],
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.Sidebar,
+		BorderSizePixel = 0,
+		Parent = columns[side],
+	}, {
+		corner(12),
+		stroke(Theme.Stroke),
+		padding(10, 10, 12, 10),
+		create("UIListLayout", {
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 8),
+		}),
+	})
+
+	local header = create("Frame", {
+		Name = "Header",
+		LayoutOrder = 0,
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundTransparency = 1,
+		Parent = card,
+	})
+
+	local title = create("TextLabel", {
+		Name = "Title",
+		Size = UDim2.new(1, 0, 1, -6),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = string.upper(name),
+		TextColor3 = self.Window.Accent:Lerp(Theme.SubText, 0.45),
+		TextSize = 11,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		Parent = header,
+	})
+
+	create("Frame", {
+		Name = "Line",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BorderSizePixel = 0,
+		Parent = header,
+	})
+
+	return setmetatable({
+		Window = self.Window,
+		Name = name,
+		Count = 0,
+		Page = card,
+		Scroller = self.Scroller or self.Page,
+		Frame = card,
+		TitleLabel = title,
+	}, Section)
+end
+
+function Tab:AddLeftSection(name)
+	return self:_addSideSection(name, "Left")
+end
+
+function Tab:AddRightSection(name)
+	return self:_addSideSection(name, "Right")
 end
 
 function Tab:AddLabel(options)
@@ -3030,7 +3162,7 @@ function Tab:AddToggle(options)
 	local closedHeight = 38
 	local keybindObject
 	local colorObject
-	local page = self.Page
+	local page = self.Scroller or self.Page
 
 	local frame = create("Frame", {
 		LayoutOrder = self:_next(),
@@ -3246,6 +3378,7 @@ function Tab:AddSlider(options)
 	options = options or {}
 	local window = self.Window
 	local page = self.Page
+	local scroller = self.Scroller or self.Page
 	local min = options.Min or 0
 	local max = options.Max or 100
 	local increment = options.Increment or 1
@@ -3456,7 +3589,7 @@ function Tab:AddSlider(options)
 					return
 				end
 				sliding = true
-				page.ScrollingEnabled = false
+				scroller.ScrollingEnabled = false
 				tween(knob, {Size = UDim2.fromOffset(18, 18)}, 0.15)
 				fromInput(input)
 			end)
@@ -3473,7 +3606,7 @@ function Tab:AddSlider(options)
 		valueTouched = nil
 		if sliding and isPress(input) then
 			sliding = false
-			page.ScrollingEnabled = true
+			scroller.ScrollingEnabled = true
 			tween(knob, {Size = UDim2.fromOffset(14, 14)}, 0.15)
 		end
 	end)
@@ -3619,7 +3752,7 @@ function Tab:AddDropdown(options)
 		selected = value
 		refresh()
 		if options.Callback then
-			task.spawn(options.Callback, value)
+			options.Callback(value)
 		end
 	end
 	function object:Get()
@@ -4180,7 +4313,7 @@ function Tab:AddColorPicker(options)
 		Parent = header,
 	}, {corner(6), stroke(Theme.Stroke)})
 
-	local picker = buildColorPicker(window, self.Page, frame, closedHeight, startColor, function(color, fire)
+	local picker = buildColorPicker(window, self.Scroller or self.Page, frame, closedHeight, startColor, function(color, fire)
 		swatch.BackgroundColor3 = color
 		if fire and options.Callback then
 			task.spawn(options.Callback, color)
@@ -4209,7 +4342,7 @@ end
 function Tab:AddGradientColorPicker(options)
 	options = options or {}
 	local window = self.Window
-	local page = self.Page
+	local page = self.Scroller or self.Page
 	local maxStops = options.MaxStops or 8
 	local headerHeight = 38
 	local barTop = 50
